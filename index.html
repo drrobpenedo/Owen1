@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Owen Crypto Trading Platform Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="description" content="Owen Crypto Trading Platform Demo - simulated AI crypto trading UI" />
+  <style>
+    html { scroll-behavior: smooth; }
+    .focus-ring:focus { outline: none; box-shadow: 0 0 0 3px rgba(59,130,246,.6); }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900 text-white">
+  <div id="root"></div>
+
+  <!-- React 18 UMD + Babel for in-browser JSX -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    /* ---------- Icons (inline SVG) ---------- */
+    const Icon = ({ path, className = "w-5 h-5" }) => (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+           strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d={path} />
+      </svg>
+    );
+    const ICONS = {
+      dollar: "M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H7",
+      up: "M12 19V5m0 0l-7 7m7-7l7 7",
+      down: "M12 5v14m0 0l7-7m-7 7l-7-7",
+      chart: "M3 3v18h18M8 17v-6M12 17V7M16 17v-3",
+      zap: "M13 2L3 14h7l-1 8 10-12h-7l1-8z",
+      play: "M5 3l14 9-14 9V3z",
+      stop: "M6 6h12v12H6z",
+      reset: "M21 12a9 9 0 10-3.3 6.9M21 4v8h-8"
+    };
+
+    /* ---------- Formatting helpers (Safari-safe) ---------- */
+    function formatCurrency(n) {
+      const v = isFinite(n) ? Number(n) : 0;
+      const parts = v.toFixed(2).split(".");
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      return `$${parts.join(".")}`;
+    }
+    function pct(n) {
+      const sign = n >= 0 ? "+" : "";
+      return `${sign}${(isFinite(n) ? n : 0).toFixed(2)}%`;
+    }
+    const Money = ({ children, className = "" }) => (
+      <span className={`font-sans tabular-nums whitespace-nowrap ${className}`}>{children}</span>
+    );
+
+    /* ---------- App ---------- */
+    function CryptoTradingDemo() {
+      const [initialAmount, setInitialAmount] = useState("");
+      const [isTrading, setIsTrading] = useState(false);
+      const [tradingTime, setTradingTime] = useState(0);
+      const [isStarted, setIsStarted] = useState(false);
+      const [cryptoPositions, setCryptoPositions] = useState([]);
+      const [recentTrades, setRecentTrades] = useState([
+        { time: "14:32:15", action: "BUY",  symbol: "OWEN", amount: "500",  price: "18.45",  profit: "+$2,250" },
+        { time: "14:31:45", action: "SELL", symbol: "BTC",  amount: "0.25", price: "43,250", profit: "+$1,850" },
+        { time: "14:30:22", action: "BUY",  symbol: "ETH",  amount: "2.50", price: "2,650",  profit: "+$950"  },
+      ]);
+      const [startValue, setStartValue] = useState(0);
+
+      const initializeCryptoPositions = (startingAmount) => {
+        const base = [
+          { symbol: "BTC",  name: "Bitcoin",       percentage: 0.35, price: 43250, change: 5.2 },
+          { symbol: "OWEN", name: "Owen Crypto",   percentage: 0.30, price: 18.45, change: 24.8 },
+          { symbol: "ETH",  name: "Ethereum",      percentage: 0.20, price: 2650,  change: 8.1 },
+          { symbol: "ADA",  name: "Cardano",       percentage: 0.10, price: 0.95,  change: 12.4 },
+          { symbol: "SOL",  name: "Solana",        percentage: 0.05, price: 125.30,change: 15.7 },
+        ];
+        return base.map((c) => {
+          const investmentAmount = startingAmount * c.percentage;
+          const amount = investmentAmount / c.price;
+          return { ...c, amount, value: investmentAmount };
+        });
+      };
+
+      const portfolioBalance = useMemo(
+        () => cryptoPositions.reduce((sum, c) => sum + (c.amount * c.price), 0),
+        [cryptoPositions]
+      );
+      const dailyProfit = Math.max(0, portfolioBalance - (startValue || 0));
+
+      useEffect(() => {
+        if (!isTrading || cryptoPositions.length === 0) return;
+        const interval = setInterval(() => {
+          setTradingTime((t) => t + 1);
+
+          setCryptoPositions((prev) =>
+            prev.map((c) => {
+              let drift = 0;
+              if (c.symbol === "OWEN") {
+                drift = (Math.random() - 0.25) * 0.05; // skew up
+              } else if (c.symbol === "BTC") {
+                drift = (Math.random() - 0.45) * 0.03;
+              } else {
+                drift = (Math.random() - 0.5) * 0.04;
+              }
+              const newPrice = Math.max(0.0001, c.price * (1 + drift));
+              const newChange = c.change + (drift * 100);
+              return { ...c, price: newPrice, value: c.amount * newPrice, change: newChange };
+            })
+          );
+
+          if (Math.random() > 0.7) {
+            const symbols = ["BTC", "OWEN", "ETH", "ADA", "SOL"];
+            const actions = ["BUY", "SELL"];
+            const sym = symbols[Math.floor(Math.random() * symbols.length)];
+            const act = actions[Math.floor(Math.random() * actions.length)];
+            const amt = (Math.random() * (sym === "BTC" || sym === "ETH" ? 2 : 800) + 0.01);
+            const px  = (Math.random() * 50000 + 1);
+            const pf  = (Math.random() * 3000 + 200);
+            const newTrade = {
+              time: new Date().toLocaleTimeString(),
+              action: act,
+              symbol: sym,
+              amount: sym === "BTC" || sym === "ETH" ? amt.toFixed(3) : amt.toFixed(0),
+              price: px.toLocaleString(),
+              profit: `+$${pf.toFixed(0)}`
+            };
+            setRecentTrades((prev) => [newTrade, ...prev.slice(0, 11)]);
+          }
+        }, 2000);
+
+        return () => clearInterval(interval);
+      }, [isTrading, cryptoPositions.length]);
+
+      const handleStartTrading = () => {
+        const amount = parseFloat(initialAmount);
+        if (!amount || amount <= 0) {
+          alert("Please enter a valid amount greater than 0.");
+          return;
+        }
+        const positions = initializeCryptoPositions(amount);
+        setCryptoPositions(positions);
+        setStartValue(amount);
+        setIsStarted(true);
+        setIsTrading(true);
+        setTradingTime(0);
+      };
+
+      const stopTrading = () => {
+        setIsTrading(false);
+        setCryptoPositions((prev) =>
+          prev.map((c) => {
+            const bump = 1 + (Math.random() * 0.01);
+            const newPrice = c.price * bump;
+            return { ...c, price: newPrice, value: c.amount * newPrice, change: c.change + (bump - 1) * 100 };
+          })
+        );
+      };
+
+      const resetDemo = () => {
+        setIsStarted(false);
+        setIsTrading(false);
+        setCryptoPositions([]);
+        setInitialAmount("");
+        setTradingTime(0);
+        setStartValue(0);
+        setRecentTrades([
+          { time: "14:32:15", action: "BUY",  symbol: "OWEN", amount: "500",  price: "18.45",  profit: "+$2,250" },
+          { time: "14:31:45", action: "SELL", symbol: "BTC",  amount: "0.25", price: "43,250", profit: "+$1,850" },
+          { time: "14:30:22", action: "BUY",  symbol: "ETH",  amount: "2.50", price: "2,650",  profit: "+$950"  },
+        ]);
+      };
+
+      const growthPct = useMemo(() => {
+        const start = startValue || 0;
+        if (!start) return 0;
+        return ((portfolioBalance - start) / start) * 100;
+      }, [portfolioBalance, startValue]);
+
+      return (
+        <div className="p-6">
+          <div className="max-w-7xl mx-auto">
+            {/* Header */}
+            <div className="mb-8">
+              <h1 className="text-4xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
+                Owen Crypto Trading Platform Demo
+              </h1>
+              <p className="text-gray-300">
+                Real-time <span className="font-semibold">simulated</span> AI-powered cryptocurrency trading with animated positions
+              </p>
+            </div>
+
+            {/* Portfolio Overview */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+              {/* Portfolio Balance */}
+              <div className="bg-gradient-to-r from-green-500 to-green-600 rounded-xl p-6 shadow-xl min-h-[128px]">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-sm font-medium opacity-90">Portfolio Balance</h3>
+                  <Icon path={ICONS.dollar} />
+                </div>
+                <Money className="text-3xl font-bold">{formatCurrency(portfolioBalance)}</Money>
+                <p className="text-sm opacity-90 mt-1">
+                  {isStarted
+                    ? `${growthPct >= 0 ? "+" : ""}${growthPct.toFixed(1)}% from start`
+                    : "Enter amount to start"}
+                </p>
+              </div>
+
+              {/* Daily Profit */}
+              <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl p-6 shadow-xl min-h-[128px]">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-sm font-medium opacity-90">Daily Profit</h3>
+                  <Icon path={ICONS.up} />
+                </div>
+                <Money className="text-3xl font-bold text-green-300">{formatCurrency(dailyProfit)}</Money>
+                <p className="text-sm opacity-90 mt-1">Since start</p>
+              </div>
+
+              {/* Active Positions */}
+              <div className="bg-gradient-to-r from-purple-500 to-purple-600 rounded-xl p-6 shadow-xl min-h-[128px]">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-sm font-medium opacity-90">Active Positions</h3>
+                  <Icon path={ICONS.chart} />
+                </div>
+                <p className="text-3xl font-bold">{cryptoPositions.length}</p>
+                <p className="text-sm opacity-90 mt-1">{cryptoPositions.length ? "Tracking live" : "Awaiting start"}</p>
+              </div>
+
+              {/* Trading Status */}
+              <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-xl p-6 shadow-xl min-h-[128px]">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-sm font-medium opacity-90">Trading Status</h3>
+                  <Icon path={ICONS.zap} />
+                </div>
+                <p className="text-2xl font-bold">{isTrading ? "ACTIVE" : (isStarted ? "PAUSED" : "STOPPED")}</p>
+                <p className="text-sm opacity-90 mt-1">{isTrading ? `${tradingTime}s running` : 'Ready to trade'}</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              {!isStarted ? (
+                /* Initial Setup */
+                <div className="lg:col-span-3 bg-gray-800 rounded-xl p-8 shadow-xl text-center">
+                  <h2 className="text-3xl font-bold mb-6 bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
+                    Start Your QASAI Trading Journey
+                  </h2>
+                  <p className="text-gray-300 mb-8 text-lg">
+                    Enter your initial investment amount to begin AI-powered cryptocurrency trading (simulation)
+                  </p>
+
+                  <div className="max-w-md mx-auto">
+                    <div className="mb-6">
+                      <label htmlFor="amount" className="block text-sm font-medium text-gray-300 mb-2">
+                        Initial Investment Amount
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xl">$</span>
+                        <input
+                          id="amount"
+                          type="text"
+                          inputMode="decimal"
+                          value={initialAmount}
+                          onChange={(e) => {
+                            const v = e.target.value.replace(/[^0-9.]/g, "");
+                            if ((v.match(/\./g) || []).length > 1) return;
+                            setInitialAmount(v);
+                          }}
+                          placeholder="10000"
+                          className="focus-ring w-full pl-8 pr-4 py-4 text-2xl bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={handleStartTrading}
+                      className="w-full bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white font-bold py-4 px-8 rounded-lg text-xl transition-all duration-300 transform hover:scale-105 shadow-xl"
+                    >
+                      <div className="flex items-center justify-center gap-3">
+                        <Icon path={ICONS.play} className="w-6 h-6" />
+                        Start AI Trading
+                      </div>
+                    </button>
+
+                    <div className="mt-6 grid grid-cols-3 gap-4 text-sm">
+                      {["1000", "10000", "50000"].map((preset) => (
+                        <button
+                          key={preset}
+                          onClick={() => setInitialAmount(preset)}
+                          className="bg-gray-700 hover:bg-gray-600 py-2 px-4 rounded-lg transition-colors"
+                        >
+                          {Number(preset).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Current Positions */}
+                  <div className="lg:col-span-2 bg-gray-800 rounded-xl p-6 shadow-xl">
+                    <div className="flex items-center justify-between mb-6">
+                      <h2 className="text-2xl font-bold">Current Positions</h2>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => setIsTrading(true)}
+                          disabled={isTrading}
+                          className="flex items-center gap-2 bg-green-600 hover:bg-green-700 disabled:bg-gray-600 px-4 py-2 rounded-lg font-medium transition-colors"
+                        >
+                          <Icon path={ICONS.play} className="w-4 h-4" />
+                          Resume
+                        </button>
+                        <button
+                          onClick={stopTrading}
+                          disabled={!isTrading}
+                          className="flex items-center gap-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 px-4 py-2 rounded-lg font-medium transition-colors"
+                        >
+                          <Icon path={ICONS.stop} className="w-4 h-4" />
+                          Pause
+                        </button>
+                        <button
+                          onClick={resetDemo}
+                          className="flex items-center gap-2 bg-gray-600 hover:bg-gray-700 px-4 py-2 rounded-lg font-medium transition-colors"
+                        >
+                          <Icon path={ICONS.reset} className="w-4 h-4" />
+                          Reset
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      {cryptoPositions.map((c) => (
+                        <div key={c.symbol} className="bg-gray-700 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                          <div className="flex items-center gap-4">
+                            <div className="w-10 h-10 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center font-bold">
+                              {c.symbol[0]}
+                            </div>
+                            <div>
+                              <h3 className="font-bold text-lg">{c.name}</h3>
+                              <p className="text-gray-300 text-sm">
+                                {c.amount.toLocaleString(undefined, { maximumFractionDigits: 6 })} {c.symbol}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="text-right">
+                            <Money className="font-bold text-lg">{formatCurrency(c.amount * c.price)}</Money>
+                            <p className="text-gray-400"><Money>{formatCurrency(c.price)}</Money> per coin</p>
+                          </div>
+
+                          <div className={`${c.change >= 0 ? 'text-green-400' : 'text-red-400'} text-right`}>
+                            <div className="flex items-center gap-1 justify-end">
+                              <Icon path={c.change >= 0 ? ICONS.up : ICONS.down} className="w-4 h-4" />
+                              <span className="font-bold">{pct(c.change)}</span>
+                            </div>
+                            <p className="text-sm">24h change</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Recent Trades */}
+                  <div className="bg-gray-800 rounded-xl p-6 shadow-xl">
+                    <h2 className="text-2xl font-bold mb-6">Recent Trades</h2>
+                    <div className="space-y-3">
+                      {recentTrades.map((t, idx) => (
+                        <div key={idx} className="bg-gray-700 rounded-lg p-3">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className={`px-2 py-1 rounded text-xs font-bold ${t.action === "BUY" ? "bg-green-600" : "bg-red-600"}`}>
+                              {t.action}
+                            </span>
+                            <span className="text-gray-400 text-xs">{t.time}</span>
+                          </div>
+                          <div className="text-sm">
+                            <p className="font-medium">{t.amount} {t.symbol}</p>
+                            <p className="text-gray-400">@ <Money>${t.price}</Money></p>
+                            <p className="text-green-400 font-bold"><Money>{t.profit}</Money></p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {isTrading && (
+                      <div className="mt-6 text-center">
+                        <div className="inline-flex items-center gap-2 text-green-400">
+                          <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                          <span className="text-sm font-medium">AI Trading Active</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Owen Highlight */}
+            {isStarted && (
+              <div className="mt-8 bg-gradient-to-r from-yellow-600 to-orange-600 rounded-xl p-6 shadow-xl">
+                <div className="flex items-center gap-4 mb-4">
+                  <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center text-orange-600 font-bold text-xl">
+                    O
+                  </div>
+                  <div>
+                    <h3 className="text-2xl font-bold">Owen Crypto (OWEN) — Top Performer</h3>
+                    <p className="text-orange-200">Consistently ranking near Bitcoin with exceptional growth (simulated)</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div>
+                    <p className="text-orange-200 text-sm">Current Price</p>
+                    <p className="text-2xl font-bold">
+                      <Money>{formatCurrency(cryptoPositions.find(c => c.symbol === "OWEN")?.price ?? 18.45)}</Money>
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-orange-200 text-sm">24h Change</p>
+                    <p className="text-2xl font-bold text-green-300">
+                      {pct((cryptoPositions.find(c => c.symbol === "OWEN")?.change ?? 24.8))}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-orange-200 text-sm">Position Value</p>
+                    <p className="text-2xl font-bold">
+                      <Money>
+                        {formatCurrency(cryptoPositions.find(c => c.symbol === "OWEN")?.amount *
+                                        (cryptoPositions.find(c => c.symbol === "OWEN")?.price ?? 0) || 0)}
+                      </Money>
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-orange-200 text-sm">Ranking</p>
+                    <p className="text-2xl font-bold">#2</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <p className="text-xs text-gray-300 mt-8 opacity-80">
+              This is a <strong>simulation</strong> for demo purposes only. Not financial advice. Prices, trades, and profits are randomized.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<CryptoTradingDemo />);
+
+    // Optional: tiny error helper so a blank screen shows an alert on runtime errors
+    window.addEventListener('error', (e) => {
+      if (!document.querySelector('#render-error')) {
+        const note = document.createElement('div');
+        note.id = 'render-error';
+        note.style.cssText = 'position:fixed;bottom:8px;left:8px;background:#ef4444;color:#fff;padding:6px 10px;border-radius:6px;font:12px/1.2 system-ui;';
+        note.textContent = 'Render error. Check your last edit or open DevTools console.';
+        document.body.appendChild(note);
+        setTimeout(() => note.remove(), 6000);
+      }
+    });
+  </script>
+</body>
+</html>
